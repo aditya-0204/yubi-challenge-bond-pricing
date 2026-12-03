@@ -9,10 +9,12 @@
   },
   "devDependencies": {
     "@types/node": "22.15.30",
+    "fast-check": "4.11.0",
     "typescript": "5.8.3",
     "vitest": "5.1.2"
   },
   "dependencies": {
+    "decimal.js": "10.6.0",
     "zod": "4.6.7"
   }
 }
