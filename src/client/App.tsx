@@ -1,6 +1,11 @@
+import { useState } from "react";
+import type { BondTerms } from "../shared/schemas.js";
+import { BondForm } from "./BondForm.js";
 import { PageLayout } from "./PageLayout.js";
 
 export function App() {
+  const [submittedTerms, setSubmittedTerms] = useState<BondTerms | null>(null);
+
   return (
     <PageLayout>
       <div className="space-y-8">
@@ -40,11 +45,17 @@ export function App() {
           </article>
         </section>
 
-        <section aria-labelledby="pricing-title" className="rounded-2xl border border-dashed border-slate-300 bg-white/70 p-6 sm:p-8" id="pricing">
-          <h2 className="text-lg font-semibold text-ink" id="pricing-title">Pricing panel</h2>
-          <p className="mt-2 text-sm leading-6 text-slate-600">
-            The responsive client shell is ready for the pricing form and result details.
-          </p>
+        <section aria-labelledby="pricing-title" className="rounded-2xl border border-slate-200 bg-white p-6 shadow-panel sm:p-8" id="pricing">
+          <div className="mb-6">
+            <h2 className="text-lg font-semibold text-ink" id="pricing-title">Bond terms</h2>
+            <p className="mt-2 text-sm leading-6 text-slate-600">Enter the bond details to prepare a local pricing calculation.</p>
+          </div>
+          <BondForm onSubmit={setSubmittedTerms} />
+          {submittedTerms && (
+            <p className="mt-5 rounded-lg bg-emerald-50 px-4 py-3 text-sm text-emerald-900" role="status">
+              Bond terms are valid for {submittedTerms.currency} {submittedTerms.faceValue.toLocaleString()} face value. No request has been sent.
+            </p>
+          )}
         </section>
       </div>
     </PageLayout>
