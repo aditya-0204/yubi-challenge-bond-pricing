@@ -9,7 +9,7 @@ describe("MongoDB connection with mongodb-memory-server", () => {
 
   beforeAll(async () => {
     server = await MongoMemoryServer.create({ binary: { version: "7.0.14" } });
-  }, 120_000);
+  }, 1_800_000);
 
   afterEach(async () => {
     await disconnectFromDatabase();

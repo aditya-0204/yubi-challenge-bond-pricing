@@ -39,8 +39,10 @@
   "marketData": {
     "asOfDate": "2026-01-15",
     "currency": "INR",
-    "observations": [
-      { "benchmarkId": "GOVT-5Y", "yieldRate": 0.071 }
-    ]
+    "yieldCurve": [
+      { "tenorYears": 1, "yieldRate": 0.069 },
+      { "tenorYears": 5, "yieldRate": 0.071 }
+    ],
+    "creditSpread": 0.0125
   }
 }

@@ -26,7 +26,7 @@ export const isoDateSchema = z.string().refine(isCalendarDate, {
   message: "Expected a real calendar date in YYYY-MM-DD format",
 });
 
-const decimalOutputSchema = z
+export const decimalStringSchema = z
   .string()
   .regex(/^-?(?:0|[1-9]\d*)(?:\.\d+)?(?:[eE][+-]?\d+)?$/, {
     message: "Expected a finite decimal value encoded as a string",
@@ -34,13 +34,27 @@ const decimalOutputSchema = z
   .refine((value) => Number.isFinite(Number(value)), {
     message: "Decimal output must be finite",
   });
-const positiveDecimalOutputSchema = decimalOutputSchema.refine((value) => Number(value) > 0, {
+export const positiveDecimalStringSchema = decimalStringSchema.refine((value) => Number(value) > 0, {
   message: "Price output must be positive",
 });
 
-const currencySchema = z.string().regex(/^[A-Z]{3}$/, {
+export const nonnegativeDecimalStringSchema = decimalStringSchema.refine((value) => Number(value) >= 0, {
+  message: "Expected a nonnegative decimal value",
+});
+
+export const currencyCodeSchema = z.string().regex(/^[A-Z]{3}$/, {
   message: "Expected a three-letter uppercase currency code",
 });
+
+export const dayCountConventionSchema = z.enum([
+  "ACT/ACT",
+  "ACT/360",
+  "ACT/365",
+  "ACT/365F",
+  "ACT/ACT ICMA",
+  "30/360",
+  "30E/360",
+]);
 
 export const bondTermsSchema = z
   .object({
@@ -49,16 +63,8 @@ export const bondTermsSchema = z
     paymentFrequencyPerYear: z.union([z.literal(1), z.literal(2), z.literal(4), z.literal(12)]),
     settlementDate: isoDateSchema,
     maturityDate: isoDateSchema,
-    dayCountConvention: z.enum([
-      "ACT/ACT",
-      "ACT/360",
-      "ACT/365",
-      "ACT/365F",
-      "ACT/ACT ICMA",
-      "30/360",
-      "30E/360",
-    ]),
-    currency: currencySchema,
+    dayCountConvention: dayCountConventionSchema,
+    currency: currencyCodeSchema,
   })
   .refine((terms) => terms.maturityDate > terms.settlementDate, {
     path: ["maturityDate"],
@@ -71,7 +77,7 @@ export const priceRequestSchema = z.object({
 });
 
 export const priceResponseSchema = z.object({
-  price: positiveDecimalOutputSchema,
+  price: positiveDecimalStringSchema,
 });
 
 export const yieldRequestSchema = z.object({
@@ -80,7 +86,7 @@ export const yieldRequestSchema = z.object({
 });
 
 export const yieldResponseSchema = z.object({
-  yieldRate: decimalOutputSchema,
+  yieldRate: decimalStringSchema,
 });
 
 export const bulkPriceRequestSchema = z.object({
@@ -99,7 +105,7 @@ export const elasticityRequestSchema = z.object({
 });
 
 export const elasticityResponseSchema = z.object({
-  elasticity: decimalOutputSchema,
+  elasticity: decimalStringSchema,
 });
 
 export const marketObservationSchema = z.object({
@@ -107,10 +113,28 @@ export const marketObservationSchema = z.object({
   yieldRate: rateSchema,
 });
 
+export const marketYieldCurvePointSchema = z.object({
+  tenorYears: positiveAmountSchema,
+  yieldRate: rateSchema,
+});
+
 export const marketDataSchema = z.object({
   asOfDate: isoDateSchema,
-  currency: currencySchema,
-  observations: z.array(marketObservationSchema).min(1).max(MAX_MARKET_OBSERVATIONS),
+  currency: currencyCodeSchema,
+  yieldCurve: z.array(marketYieldCurvePointSchema).min(1).max(MAX_MARKET_OBSERVATIONS),
+  creditSpread: rateSchema.nonnegative(),
+});
+
+export const pricingResultSchema = z.object({
+  bondId: z.string().min(1),
+  asOfDate: isoDateSchema,
+  yieldRate: decimalStringSchema,
+  dirtyPrice: positiveDecimalStringSchema,
+  accruedInterest: nonnegativeDecimalStringSchema,
+  cleanPrice: positiveDecimalStringSchema,
+  macaulayDuration: positiveDecimalStringSchema,
+  modifiedDuration: positiveDecimalStringSchema,
+  convexity: nonnegativeDecimalStringSchema,
 });
 
 export type BondTerms = z.infer<typeof bondTermsSchema>;
@@ -123,4 +147,6 @@ export type BulkPriceResponse = z.infer<typeof bulkPriceResponseSchema>;
 export type ElasticityRequest = z.infer<typeof elasticityRequestSchema>;
 export type ElasticityResponse = z.infer<typeof elasticityResponseSchema>;
 export type MarketObservation = z.infer<typeof marketObservationSchema>;
+export type MarketYieldCurvePoint = z.infer<typeof marketYieldCurvePointSchema>;
 export type MarketData = z.infer<typeof marketDataSchema>;
+export type PricingResult = z.infer<typeof pricingResultSchema>;
