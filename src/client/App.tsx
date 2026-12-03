@@ -1,7 +1,15 @@
 import { useState } from "react";
 import type { BondTerms } from "../shared/schemas.js";
 import { BondForm } from "./BondForm.js";
+import { CashFlowTable } from "./CashFlowTable.js";
 import { PageLayout } from "./PageLayout.js";
+import { PriceCard } from "./PriceCard.js";
+import { RiskCard } from "./RiskCard.js";
+
+const sampleCashFlows = [
+  { date: "2027-01-01", coupon: "50.00", principal: "0.00", total: "50.00" },
+  { date: "2028-01-01", coupon: "50.00", principal: "1,000.00", total: "1,050.00" },
+];
 
 export function App() {
   const [submittedTerms, setSubmittedTerms] = useState<BondTerms | null>(null);
@@ -56,6 +64,15 @@ export function App() {
               Bond terms are valid for {submittedTerms.currency} {submittedTerms.faceValue.toLocaleString()} face value. No request has been sent.
             </p>
           )}
+        </section>
+
+        <section aria-label="Sample pricing results" className="space-y-4">
+          <p className="text-xs font-semibold uppercase tracking-[0.14em] text-slate-500">Sample results</p>
+          <div className="grid gap-4 lg:grid-cols-2">
+            <PriceCard currency="USD" cleanPrice="981.67" dirtyPrice="981.67" accruedInterest="0.00" yieldRate="0.06" />
+            <RiskCard macaulayDuration="1.92" modifiedDuration="1.81" convexity="5.27" />
+          </div>
+          <CashFlowTable currency="USD" cashFlows={sampleCashFlows} />
         </section>
       </div>
     </PageLayout>
