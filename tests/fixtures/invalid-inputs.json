@@ -1,0 +1,21 @@
+{
+  "impossibleDate": "2025-02-29",
+  "maturityBeforeSettlement": {
+    "faceValue": 1000,
+    "couponRate": 0.08,
+    "paymentFrequencyPerYear": 2,
+    "settlementDate": "2026-01-15",
+    "maturityDate": "2026-01-15",
+    "dayCountConvention": "ACT/ACT",
+    "currency": "INR"
+  },
+  "negativeCouponTerms": {
+    "faceValue": 1000,
+    "couponRate": -0.01,
+    "paymentFrequencyPerYear": 2,
+    "settlementDate": "2026-01-15",
+    "maturityDate": "2031-01-15",
+    "dayCountConvention": "ACT/ACT",
+    "currency": "INR"
+  }
+}

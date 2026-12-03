@@ -1,0 +1,46 @@
+{
+  "priceRequest": {
+    "terms": {
+      "faceValue": 1000,
+      "couponRate": 0.08,
+      "paymentFrequencyPerYear": 2,
+      "settlementDate": "2026-01-15",
+      "maturityDate": "2031-01-15",
+      "dayCountConvention": "ACT/ACT",
+      "currency": "INR"
+    },
+    "yieldRate": 0.075
+  },
+  "yieldResponse": { "yieldRate": "0.07500000000000000001" },
+  "bulkPriceResponse": { "results": [{ "price": "1024.58" }] },
+  "bulkPriceRequest": {
+    "items": [
+      {
+        "terms": {
+          "faceValue": 1000,
+          "couponRate": 0.08,
+          "paymentFrequencyPerYear": 2,
+          "settlementDate": "2026-01-15",
+          "maturityDate": "2031-01-15",
+          "dayCountConvention": "ACT/ACT",
+          "currency": "INR"
+        },
+        "yieldRate": 0.075
+      }
+    ]
+  },
+  "elasticityRequest": {
+    "referencePrice": 100,
+    "referenceQuantity": 1000,
+    "newPrice": 110,
+    "newQuantity": 900
+  },
+  "elasticityResponse": { "elasticity": "-1.0" },
+  "marketData": {
+    "asOfDate": "2026-01-15",
+    "currency": "INR",
+    "observations": [
+      { "benchmarkId": "GOVT-5Y", "yieldRate": 0.071 }
+    ]
+  }
+}
