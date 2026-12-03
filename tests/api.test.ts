@@ -93,14 +93,35 @@ describe("HTTP API", () => {
     expect(Number(response.body.elasticity)).toBeCloseTo(-7 / 3, 12);
   });
 
-  it("prices bulk items one at a time", async () => {
+  it("prices bulk items in order with outputs exactly matching single-thread pricing", async () => {
+    const secondRequest = { terms, yieldRate: 0.04 };
     const response = await request(app)
       .post("/api/price/bulk")
-      .send({ items: [directYieldRequest, { terms, marketData }] })
+      .send({ items: [directYieldRequest, secondRequest, { terms, marketData }] })
       .expect(200);
-    expect(response.body.results).toHaveLength(2);
+    expect(response.body.results).toHaveLength(3);
     expect(response.body.results[0].yieldSource).toBe("request");
-    expect(response.body.results[1].yieldSource).toBe("curve-linear");
+    expect(response.body.results[1].yieldRate).toBe("0.04");
+    expect(response.body.results[2].yieldSource).toBe("curve-linear");
+
+    const singles = await Promise.all([directYieldRequest, secondRequest, { terms, marketData }].map(async (item) => {
+      const single = await request(app).post("/api/price").send(item).expect(200);
+      return single.body;
+    }));
+    expect(response.body.results).toEqual(singles);
+  });
+
+  it("returns validation and calculation errors per item without losing neighboring results", async () => {
+    const response = await request(app)
+      .post("/api/price/bulk")
+      .send({ items: [directYieldRequest, { terms: { ...terms, faceValue: 0 }, yieldRate: 0.06 }, { terms, yieldRate: -1.2 }, { terms, yieldRate: 0.04 }] })
+      .expect(200);
+
+    expect(response.body.results).toHaveLength(4);
+    expect(response.body.results[0].yieldRate).toBe("0.06");
+    expect(response.body.results[1].error.code).toBe("VALIDATION_ERROR");
+    expect(response.body.results[2].error.code).toBe("INVALID_FINANCIAL_INPUT");
+    expect(response.body.results[3].yieldRate).toBe("0.04");
   });
 
   it("returns validation details for bad input", async () => {

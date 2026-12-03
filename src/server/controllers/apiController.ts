@@ -1,33 +1,58 @@
 import mongoose from "mongoose";
-import { Decimal } from "decimal.js";
 import type { RequestHandler } from "express";
-import {
-  act365Fixed,
-  generateCashFlowSchedule,
-  previousCouponDate,
-  priceBond,
-  priceElasticityOfDemand,
-  yieldFromCleanPrice,
-  calculateBondRiskMetrics,
-  type CashFlowScheduleInput,
-  type PricingDayCountConvention,
-} from "../services/index.js";
 import { PricingResult as PricingResultModel } from "../models/index.js";
-import type {
-  ElasticityRequest,
-  PriceRequest,
-  PricingResult,
-  YieldRequest,
-} from "../../shared/schemas.js";
+import { runPricingWorkerPool, type BulkPricingOutcome } from "../workers/bulkPricingPool.js";
+import { PricingCalculationError, calculatePrice } from "../services/pricingCalculation.js";
+import { priceElasticityOfDemand, yieldFromCleanPrice, generateCashFlowSchedule, previousCouponDate, type CashFlowScheduleInput, type PricingDayCountConvention } from "../services/index.js";
+import { priceRequestSchema, type ElasticityRequest, type PriceRequest, type PricingResult, type YieldRequest } from "../../shared/schemas.js";
 import { HttpError } from "../middleware/httpError.js";
 
 export type PricingResultSaver = (result: PricingResult) => Promise<void>;
 
 async function savePricingResult(result: PricingResult): Promise<void> {
-  if (mongoose.connection.readyState !== 1) {
-    throw new Error("MongoDB is not connected");
-  }
+  if (mongoose.connection.readyState !== 1) throw new Error("MongoDB is not connected");
   await PricingResultModel.create(result);
+}
+
+function toPricingResult(request: PriceRequest, result: ReturnType<typeof calculatePrice>): PricingResult | undefined {
+  if (!("bondId" in request) || request.bondId === undefined) return undefined;
+  return {
+    bondId: request.bondId,
+    asOfDate: request.terms.settlementDate,
+    yieldRate: result.yieldRate,
+    dirtyPrice: result.dirtyPrice,
+    accruedInterest: result.accruedInterest,
+    cleanPrice: result.price,
+    macaulayDuration: result.macaulayDuration,
+    modifiedDuration: result.modifiedDuration,
+    convexity: result.convexity,
+  };
+}
+
+async function withPersistence(
+  request: PriceRequest,
+  result: ReturnType<typeof calculatePrice>,
+  saver: PricingResultSaver,
+): Promise<ReturnType<typeof calculatePrice>> {
+  const pricingResult = toPricingResult(request, result);
+  if (pricingResult === undefined) return result;
+  try {
+    await saver(pricingResult);
+    return { ...result, saved: true };
+  } catch {
+    // Pricing is the primary operation; persistence failure does not fail the request.
+    return result;
+  }
+}
+
+function asHttpError(error: unknown): unknown {
+  if (error instanceof PricingCalculationError) return new HttpError(422, error.message, error.code);
+  return error;
+}
+
+function outcomeForResponse(outcome: BulkPricingOutcome): Record<string, unknown> {
+  if ("error" in outcome) return { error: outcome.error };
+  return outcome.result;
 }
 
 function makeCashFlows(terms: PriceRequest["terms"] | YieldRequest["terms"]) {
@@ -42,114 +67,6 @@ function makeCashFlows(terms: PriceRequest["terms"] | YieldRequest["terms"]) {
   return generateCashFlowSchedule(scheduleInput);
 }
 
-interface ResolvedYield {
-  readonly value: Decimal;
-  readonly source: "request" | "curve-linear" | "curve-flat";
-}
-
-function resolveYield(request: PriceRequest): ResolvedYield {
-  if ("yieldRate" in request) {
-    return { value: new Decimal(String(request.yieldRate)), source: "request" };
-  }
-
-  if (request.marketData.currency !== request.terms.currency) {
-    throw new HttpError(422, "Market data currency must match bond currency", "CURRENCY_MISMATCH");
-  }
-
-  const curve = [...request.marketData.yieldCurve].sort((left, right) => left.tenorYears - right.tenorYears);
-  for (let index = 1; index < curve.length; index += 1) {
-    if (curve[index - 1]?.tenorYears === curve[index]?.tenorYears) {
-      throw new HttpError(422, "Yield curve tenors must be distinct", "INVALID_YIELD_CURVE");
-    }
-  }
-
-  const targetTenor = new Decimal(String(act365Fixed(request.terms.settlementDate, request.terms.maturityDate)));
-  const spread = new Decimal(String(request.marketData.creditSpread));
-  const first = curve[0];
-  const last = curve[curve.length - 1];
-  if (first === undefined || last === undefined) {
-    throw new HttpError(422, "Yield curve must contain at least one point", "INVALID_YIELD_CURVE");
-  }
-
-  if (targetTenor.lte(first.tenorYears)) {
-    return { value: new Decimal(String(first.yieldRate)).plus(spread), source: "curve-flat" };
-  }
-  if (targetTenor.gte(last.tenorYears)) {
-    return { value: new Decimal(String(last.yieldRate)).plus(spread), source: "curve-flat" };
-  }
-
-  for (let index = 1; index < curve.length; index += 1) {
-    const lower = curve[index - 1];
-    const upper = curve[index];
-    if (lower === undefined || upper === undefined) continue;
-    if (targetTenor.lte(upper.tenorYears)) {
-      // Piecewise-linear interpolation in tenor years; credit spread is added after interpolation.
-      const lowTenor = new Decimal(String(lower.tenorYears));
-      const highTenor = new Decimal(String(upper.tenorYears));
-      const lowYield = new Decimal(String(lower.yieldRate));
-      const highYield = new Decimal(String(upper.yieldRate));
-      const fraction = targetTenor.minus(lowTenor).div(highTenor.minus(lowTenor));
-      const interpolatedYield = lowYield.plus(highYield.minus(lowYield).mul(fraction));
-      return { value: interpolatedYield.plus(spread), source: "curve-linear" };
-    }
-  }
-
-  throw new HttpError(422, "Unable to resolve a yield from the supplied curve", "INVALID_YIELD_CURVE");
-}
-
-async function priceOne(request: PriceRequest, saver: PricingResultSaver): Promise<Record<string, unknown>> {
-  const schedule = makeCashFlows(request.terms);
-  const resolvedYield = resolveYield(request);
-  const price = priceBond({
-    cashFlows: schedule.cashFlows,
-    settlementDate: request.terms.settlementDate,
-    yieldRate: resolvedYield.value,
-    paymentFrequencyPerYear: schedule.paymentFrequencyPerYear,
-    dayCountConvention: request.terms.dayCountConvention as PricingDayCountConvention,
-  });
-  const riskMetrics = calculateBondRiskMetrics({
-    cashFlows: schedule.cashFlows,
-    settlementDate: request.terms.settlementDate,
-    yieldRate: resolvedYield.value,
-    paymentFrequencyPerYear: schedule.paymentFrequencyPerYear,
-    dayCountConvention: request.terms.dayCountConvention as PricingDayCountConvention,
-  });
-
-  let saved = false;
-  if ("bondId" in request && request.bondId !== undefined) {
-    const result: PricingResult = {
-      bondId: request.bondId,
-      asOfDate: request.terms.settlementDate,
-      yieldRate: resolvedYield.value.toString(),
-      dirtyPrice: price.dirtyPrice.toString(),
-      accruedInterest: price.accruedInterest.toString(),
-      cleanPrice: price.cleanPrice.toString(),
-      macaulayDuration: riskMetrics.macaulayDuration.toString(),
-      modifiedDuration: riskMetrics.modifiedDuration.toString(),
-      convexity: riskMetrics.convexity.toString(),
-    };
-    try {
-      await saver(result);
-      saved = true;
-    } catch {
-      // Pricing is the primary operation; a persistence failure does not fail the request.
-      saved = false;
-    }
-  }
-
-  return {
-    price: price.cleanPrice.toString(),
-    dirtyPrice: price.dirtyPrice.toString(),
-    accruedInterest: price.accruedInterest.toString(),
-    yieldRate: resolvedYield.value.toString(),
-    yieldSource: resolvedYield.source,
-    macaulayDuration: riskMetrics.macaulayDuration.toString(),
-    modifiedDuration: riskMetrics.modifiedDuration.toString(),
-    convexity: riskMetrics.convexity.toString(),
-    saved,
-  };
-}
-
 export const healthController: RequestHandler = (_request, response) => {
   response.status(200).json({ status: "ok" });
 };
@@ -157,10 +74,11 @@ export const healthController: RequestHandler = (_request, response) => {
 export function createPriceController(saver: PricingResultSaver = savePricingResult): RequestHandler {
   return async (request, response, next) => {
     try {
-      const result = await priceOne(request.body as PriceRequest, saver);
+      const priceRequest = request.body as PriceRequest;
+      const result = await withPersistence(priceRequest, calculatePrice(priceRequest), saver);
       response.status(200).json(result);
     } catch (error: unknown) {
-      next(error);
+      next(asHttpError(error));
     }
   };
 }
@@ -168,14 +86,40 @@ export function createPriceController(saver: PricingResultSaver = savePricingRes
 export function createBulkPriceController(saver: PricingResultSaver = savePricingResult): RequestHandler {
   return async (request, response, next) => {
     try {
-      const items = (request.body as { items: PriceRequest[] }).items;
-      const results: Record<string, unknown>[] = [];
-      for (const item of items) {
-        results.push(await priceOne(item, saver));
+      const items = (request.body as { items: unknown[] }).items;
+      const results: Array<Record<string, unknown> | undefined> = Array.from({ length: items.length });
+      const validItems: Array<{ readonly index: number; readonly request: PriceRequest }> = [];
+      items.forEach((item, index) => {
+        const parsed = priceRequestSchema.safeParse(item);
+        if (parsed.success) validItems.push({ index, request: parsed.data });
+        else {
+          results[index] = {
+            error: {
+              code: "VALIDATION_ERROR",
+              message: "Request validation failed",
+              details: parsed.error.issues,
+            },
+          };
+        }
+      });
+
+      const outcomes = await runPricingWorkerPool(validItems.map(({ request: item }) => item));
+      for (let position = 0; position < outcomes.length; position += 1) {
+        const outcome = outcomes[position];
+        const validItem = validItems[position];
+        if (outcome === undefined || validItem === undefined) {
+          if (validItem !== undefined) {
+            results[validItem.index] = { error: { code: "PRICING_WORKER_CRASHED", message: "Pricing result was not returned" } };
+          }
+        } else if ("error" in outcome) {
+          results[validItem.index] = outcomeForResponse(outcome);
+        } else {
+          results[validItem.index] = await withPersistence(validItem.request, outcome.result, saver);
+        }
       }
-      response.status(200).json({ results });
+      response.status(200).json({ results: results.map((result) => result ?? { error: { code: "PRICING_WORKER_CRASHED", message: "Pricing result was not returned" } }) });
     } catch (error: unknown) {
-      next(error);
+      next(asHttpError(error));
     }
   };
 }

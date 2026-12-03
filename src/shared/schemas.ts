@@ -112,11 +112,22 @@ export const yieldResponseSchema = z.object({
 });
 
 export const bulkPriceRequestSchema = z.object({
-  items: z.array(priceRequestSchema).min(1).max(MAX_BATCH_SIZE),
+  // Validate the envelope and batch bound here. The API validates each item separately so one
+  // malformed item can be reported in place without discarding successful neighboring prices.
+  items: z.array(z.unknown()).min(1).max(MAX_BATCH_SIZE),
 });
 
 export const bulkPriceResponseSchema = z.object({
-  results: z.array(priceResponseSchema).min(1).max(MAX_BATCH_SIZE),
+  results: z.array(z.union([
+    pricingApiResponseSchema,
+    z.object({
+      error: z.object({
+        code: z.string().min(1),
+        message: z.string().min(1),
+        details: z.array(z.unknown()).optional(),
+      }),
+    }),
+  ])).min(1).max(MAX_BATCH_SIZE),
 });
 
 export const elasticityObservationSchema = z.object({

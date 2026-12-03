@@ -12,7 +12,19 @@
     "yieldRate": 0.075
   },
   "yieldResponse": { "yieldRate": "0.07500000000000000001" },
-  "bulkPriceResponse": { "results": [{ "price": "1024.58" }] },
+  "bulkPriceResponse": {
+    "results": [{
+      "price": "1024.58",
+      "dirtyPrice": "1024.58",
+      "accruedInterest": "0",
+      "yieldRate": "0.075",
+      "yieldSource": "request",
+      "macaulayDuration": "4.3",
+      "modifiedDuration": "3.999",
+      "convexity": "20.1",
+      "saved": false
+    }]
+  },
   "bulkPriceRequest": {
     "items": [
       {
