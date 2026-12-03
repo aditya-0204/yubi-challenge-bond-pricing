@@ -6,21 +6,24 @@ import { BondForm } from "../src/client/BondForm.js";
 afterEach(cleanup);
 
 describe("BondForm", () => {
-  it("submits parsed terms through the callback", () => {
+  it("submits a schema-validated price request through the callback", () => {
     const onSubmit = vi.fn();
     render(<BondForm onSubmit={onSubmit} />);
 
-    fireEvent.click(screen.getByRole("button", { name: "Use bond terms" }));
+    fireEvent.click(screen.getByRole("button", { name: "Calculate price" }));
 
     expect(onSubmit).toHaveBeenCalledOnce();
     expect(onSubmit).toHaveBeenCalledWith({
-      faceValue: 1000,
-      couponRate: 0.05,
-      paymentFrequencyPerYear: 2,
-      settlementDate: "2026-01-01",
-      maturityDate: "2031-01-01",
-      dayCountConvention: "ACT/ACT ICMA",
-      currency: "INR",
+      terms: {
+        faceValue: 1000,
+        couponRate: 0.05,
+        paymentFrequencyPerYear: 2,
+        settlementDate: "2026-01-01",
+        maturityDate: "2031-01-01",
+        dayCountConvention: "ACT/ACT ICMA",
+        currency: "INR",
+      },
+      yieldRate: 0.06,
     });
   });
 
@@ -30,7 +33,7 @@ describe("BondForm", () => {
 
     fireEvent.change(screen.getByLabelText("Face value"), { target: { value: "0" } });
     fireEvent.change(screen.getByLabelText("Maturity date"), { target: { value: "2025-12-31" } });
-    fireEvent.click(screen.getByRole("button", { name: "Use bond terms" }));
+    fireEvent.click(screen.getByRole("button", { name: "Calculate price" }));
 
     expect(screen.getAllByRole("alert").map((alert) => alert.textContent)).toEqual(
       expect.arrayContaining(["Too small: expected number to be >0", "Maturity date must be after settlement date"]),
@@ -44,7 +47,7 @@ describe("BondForm", () => {
     render(<BondForm onSubmit={onSubmit} />);
 
     fireEvent.change(screen.getByLabelText("Settlement date"), { target: { value: "2025-02-30" } });
-    fireEvent.click(screen.getByRole("button", { name: "Use bond terms" }));
+    fireEvent.click(screen.getByRole("button", { name: "Calculate price" }));
 
     expect(screen.getByText("Expected a real calendar date in YYYY-MM-DD format")).toBeTruthy();
     expect(onSubmit).not.toHaveBeenCalled();

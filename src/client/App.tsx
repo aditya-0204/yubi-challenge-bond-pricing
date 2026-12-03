@@ -1,10 +1,11 @@
 import { useState } from "react";
-import type { BondTerms } from "../shared/schemas.js";
+import type { PriceRequest, PricingApiResponse } from "../shared/schemas.js";
 import { BondForm } from "./BondForm.js";
 import { CashFlowTable } from "./CashFlowTable.js";
 import { PageLayout } from "./PageLayout.js";
 import { PriceCard } from "./PriceCard.js";
 import { RiskCard } from "./RiskCard.js";
+import { priceBond } from "./api/client.js";
 
 const sampleCashFlows = [
   { date: "2027-01-01", coupon: "50.00", principal: "0.00", total: "50.00" },
@@ -12,7 +13,23 @@ const sampleCashFlows = [
 ];
 
 export function App() {
-  const [submittedTerms, setSubmittedTerms] = useState<BondTerms | null>(null);
+  const [pricing, setPricing] = useState<{ currency: string; result: PricingApiResponse } | null>(null);
+  const [isLoading, setIsLoading] = useState(false);
+  const [errorMessage, setErrorMessage] = useState<string | null>(null);
+
+  async function calculatePrice(request: PriceRequest) {
+    setIsLoading(true);
+    setErrorMessage(null);
+    setPricing(null);
+    try {
+      const result = await priceBond(request);
+      setPricing({ currency: request.terms.currency, result });
+    } catch (error: unknown) {
+      setErrorMessage(error instanceof Error ? error.message : "Unable to calculate bond price");
+    } finally {
+      setIsLoading(false);
+    }
+  }
 
   return (
     <PageLayout>
@@ -56,23 +73,33 @@ export function App() {
         <section aria-labelledby="pricing-title" className="rounded-2xl border border-slate-200 bg-white p-6 shadow-panel sm:p-8" id="pricing">
           <div className="mb-6">
             <h2 className="text-lg font-semibold text-ink" id="pricing-title">Bond terms</h2>
-            <p className="mt-2 text-sm leading-6 text-slate-600">Enter the bond details to prepare a local pricing calculation.</p>
+            <p className="mt-2 text-sm leading-6 text-slate-600">Enter bond terms and a market yield to calculate price and risk metrics.</p>
           </div>
-          <BondForm onSubmit={setSubmittedTerms} />
-          {submittedTerms && (
-            <p className="mt-5 rounded-lg bg-emerald-50 px-4 py-3 text-sm text-emerald-900" role="status">
-              Bond terms are valid for {submittedTerms.currency} {submittedTerms.faceValue.toLocaleString()} face value. No request has been sent.
-            </p>
-          )}
+          <BondForm isSubmitting={isLoading} onSubmit={calculatePrice} />
+          {isLoading && <p className="mt-5 rounded-lg bg-blue-50 px-4 py-3 text-sm text-blue-900" role="status">Calculating bond price…</p>}
+          {errorMessage && <p className="mt-5 rounded-lg bg-red-50 px-4 py-3 text-sm text-red-800" role="alert">{errorMessage}</p>}
         </section>
 
-        <section aria-label="Sample pricing results" className="space-y-4">
-          <p className="text-xs font-semibold uppercase tracking-[0.14em] text-slate-500">Sample results</p>
+        <section aria-label="Pricing results" className="space-y-4">
+          <p className="text-xs font-semibold uppercase tracking-[0.14em] text-slate-500">Pricing results</p>
           <div className="grid gap-4 lg:grid-cols-2">
-            <PriceCard currency="USD" cleanPrice="981.67" dirtyPrice="981.67" accruedInterest="0.00" yieldRate="0.06" />
-            <RiskCard macaulayDuration="1.92" modifiedDuration="1.81" convexity="5.27" />
+            <PriceCard
+              currency={pricing?.currency ?? "INR"}
+              cleanPrice={pricing?.result.price ?? null}
+              dirtyPrice={pricing?.result.dirtyPrice ?? null}
+              accruedInterest={pricing?.result.accruedInterest ?? null}
+              yieldRate={pricing?.result.yieldRate ?? null}
+            />
+            <RiskCard
+              macaulayDuration={pricing?.result.macaulayDuration ?? null}
+              modifiedDuration={pricing?.result.modifiedDuration ?? null}
+              convexity={pricing?.result.convexity ?? null}
+            />
           </div>
-          <CashFlowTable currency="USD" cashFlows={sampleCashFlows} />
+          <div>
+            <p className="mb-2 text-xs font-semibold uppercase tracking-[0.14em] text-slate-500">Example cash flow schedule</p>
+            <CashFlowTable currency="USD" cashFlows={sampleCashFlows} />
+          </div>
         </section>
       </div>
     </PageLayout>

@@ -170,6 +170,7 @@ export const pricingResultSchema = z.object({
 export type BondTerms = z.infer<typeof bondTermsSchema>;
 export type PriceRequest = z.infer<typeof priceRequestSchema>;
 export type PriceResponse = z.infer<typeof priceResponseSchema>;
+export type PricingApiResponse = z.infer<typeof pricingApiResponseSchema>;
 export type YieldRequest = z.infer<typeof yieldRequestSchema>;
 export type YieldResponse = z.infer<typeof yieldResponseSchema>;
 export type BulkPriceRequest = z.infer<typeof bulkPriceRequestSchema>;
