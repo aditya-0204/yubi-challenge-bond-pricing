@@ -1,0 +1,12 @@
+{
+  "terms": {
+    "faceValue": 100,
+    "couponRate": 0.05,
+    "paymentFrequencyPerYear": 1,
+    "settlementDate": "2026-01-01",
+    "maturityDate": "2028-01-01",
+    "dayCountConvention": "ACT/ACT ICMA",
+    "currency": "USD"
+  },
+  "yieldRate": 0.06
+}
