@@ -10,11 +10,13 @@
   "devDependencies": {
     "@types/node": "22.15.30",
     "fast-check": "4.11.0",
+    "mongodb-memory-server": "11.4.0",
     "typescript": "5.8.3",
     "vitest": "5.1.2"
   },
   "dependencies": {
     "decimal.js": "10.6.0",
+    "mongoose": "9.13.2",
     "zod": "4.6.7"
   }
 }
