@@ -49,7 +49,15 @@ export const bondTermsSchema = z
     paymentFrequencyPerYear: z.union([z.literal(1), z.literal(2), z.literal(4), z.literal(12)]),
     settlementDate: isoDateSchema,
     maturityDate: isoDateSchema,
-    dayCountConvention: z.enum(["ACT/ACT", "ACT/360", "ACT/365", "30/360"]),
+    dayCountConvention: z.enum([
+      "ACT/ACT",
+      "ACT/360",
+      "ACT/365",
+      "ACT/365F",
+      "ACT/ACT ICMA",
+      "30/360",
+      "30E/360",
+    ]),
     currency: currencySchema,
   })
   .refine((terms) => terms.maturityDate > terms.settlementDate, {
