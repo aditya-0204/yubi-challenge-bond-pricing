@@ -99,7 +99,7 @@ export function generateCashFlowSchedule(input: CashFlowScheduleInput): CashFlow
   const monthsPerPeriod = 12 / frequency;
   const faceValue = new CashFlowDecimal(input.faceValue);
   const couponRate = new CashFlowDecimal(input.couponRate);
-  if (!faceValue.isFinite() || !faceValue.isPositive()) {
+  if (!faceValue.isFinite() || faceValue.lte(0)) {
     throw new RangeError("Face value must be a finite positive amount");
   }
   if (!couponRate.isFinite() || couponRate.isNegative()) {
