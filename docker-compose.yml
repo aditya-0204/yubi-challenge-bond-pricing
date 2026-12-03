@@ -46,5 +46,20 @@ services:
       app:
         condition: service_healthy
 
+  k6:
+    image: grafana/k6:1.8.3
+    working_dir: /scripts
+    environment:
+      BASE_URL: ${BASE_URL:-http://app:3000}
+      VUS: ${K6_VUS:-4}
+      DURATION: ${K6_DURATION:-30s}
+      BULK_SIZE: ${K6_BULK_SIZE:-10}
+    volumes:
+      - ./tests/k6:/scripts:ro
+    command: ["run", "/scripts/pricing.js"]
+    depends_on:
+      app:
+        condition: service_healthy
+
 volumes:
   mongo-data:
