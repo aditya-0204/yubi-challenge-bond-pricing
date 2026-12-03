@@ -71,9 +71,31 @@ export const bondTermsSchema = z
     message: "Maturity date must be after settlement date",
   });
 
-export const priceRequestSchema = z.object({
-  terms: bondTermsSchema,
-  yieldRate: rateSchema,
+const optionalBondIdSchema = z.string().regex(/^[0-9a-fA-F]{24}$/).optional();
+
+export const priceRequestSchema = z.union([
+  z.object({
+    terms: bondTermsSchema,
+    yieldRate: rateSchema,
+    bondId: optionalBondIdSchema,
+  }).strict(),
+  z.object({
+    terms: bondTermsSchema,
+    marketData: z.lazy(() => marketDataSchema),
+    bondId: optionalBondIdSchema,
+  }).strict(),
+]);
+
+export const pricingApiResponseSchema = z.object({
+  price: positiveDecimalStringSchema,
+  dirtyPrice: positiveDecimalStringSchema,
+  accruedInterest: nonnegativeDecimalStringSchema,
+  yieldRate: decimalStringSchema,
+  yieldSource: z.enum(["request", "curve-linear", "curve-flat"]),
+  macaulayDuration: positiveDecimalStringSchema,
+  modifiedDuration: positiveDecimalStringSchema,
+  convexity: nonnegativeDecimalStringSchema,
+  saved: z.boolean(),
 });
 
 export const priceResponseSchema = z.object({
@@ -97,12 +119,20 @@ export const bulkPriceResponseSchema = z.object({
   results: z.array(priceResponseSchema).min(1).max(MAX_BATCH_SIZE),
 });
 
-export const elasticityRequestSchema = z.object({
-  referencePrice: positiveAmountSchema,
-  referenceQuantity: positiveAmountSchema,
-  newPrice: positiveAmountSchema,
-  newQuantity: finiteNumberSchema.nonnegative(),
+export const elasticityObservationSchema = z.object({
+  price: positiveAmountSchema,
+  quantity: finiteNumberSchema.nonnegative(),
 });
+
+export const elasticityRequestSchema = z.union([
+  z.object({ observations: z.array(elasticityObservationSchema).min(2).max(10_000) }),
+  z.object({
+    referencePrice: positiveAmountSchema,
+    referenceQuantity: positiveAmountSchema,
+    newPrice: positiveAmountSchema,
+    newQuantity: finiteNumberSchema.nonnegative(),
+  }),
+]);
 
 export const elasticityResponseSchema = z.object({
   elasticity: decimalStringSchema,

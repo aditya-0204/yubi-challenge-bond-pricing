@@ -5,7 +5,7 @@ import type { ScheduledCashFlow } from "./pricing.js";
 const CashFlowDecimal = Decimal.clone({ precision: 40, rounding: Decimal.ROUND_HALF_EVEN });
 
 /** Zero denotes a zero-coupon schedule, which retains annual period markers. */
-export type CouponFrequencyPerYear = 0 | 1 | 2 | 4;
+export type CouponFrequencyPerYear = 0 | 1 | 2 | 4 | 12;
 
 export interface CashFlowScheduleInput {
   readonly issueDate: DayCountDate;
@@ -21,7 +21,7 @@ export interface CashFlowSchedule {
   readonly issueDate: DayCountDate;
   readonly maturityDate: DayCountDate;
   /** For zero-coupon schedules, annual yield compounding is assumed. */
-  readonly paymentFrequencyPerYear: 1 | 2 | 4;
+  readonly paymentFrequencyPerYear: 1 | 2 | 4 | 12;
   readonly cashFlows: readonly ScheduledCashFlow[];
 }
 
@@ -83,6 +83,34 @@ function subtractMonthsFromMaturity(maturity: ParsedDate, months: number, maturi
   return parseDate(formatDate({ year, month, day }));
 }
 
+/** Finds the regular coupon boundary on or immediately before settlement. */
+export function previousCouponDate(
+  settlementDate: DayCountDate,
+  maturityDate: DayCountDate,
+  couponFrequencyPerYear: CouponFrequencyPerYear,
+): DayCountDate {
+  const frequency = couponFrequencyPerYear === 0 ? 1 : couponFrequencyPerYear;
+  if (![1, 2, 4, 12].includes(frequency)) {
+    throw new RangeError("Coupon frequency must be annual, semi-annual, quarterly, or monthly");
+  }
+
+  const settlement = parseDate(settlementDate);
+  const maturity = parseDate(maturityDate);
+  if (maturity.ordinal <= settlement.ordinal) {
+    throw new RangeError("Maturity date must be after settlement date");
+  }
+
+  const monthsPerPeriod = 12 / frequency;
+  const maturityIsMonthEnd = maturity.day === daysInMonth(maturity.year, maturity.month);
+  let periodIndex = 0;
+  let candidate = maturity;
+  while (candidate.ordinal > settlement.ordinal) {
+    periodIndex += 1;
+    candidate = subtractMonthsFromMaturity(maturity, monthsPerPeriod * periodIndex, maturityIsMonthEnd);
+  }
+  return formatDate(candidate);
+}
+
 /**
  * Generates coupon dates by stepping backward from maturity.
  *
@@ -92,8 +120,8 @@ function subtractMonthsFromMaturity(maturity: ParsedDate, months: number, maturi
  * weekends/holidays (no business-day calendar or adjustment is applied).
  */
 export function generateCashFlowSchedule(input: CashFlowScheduleInput): CashFlowSchedule {
-  if (![0, 1, 2, 4].includes(input.couponFrequencyPerYear)) {
-    throw new RangeError("Coupon frequency must be zero, annual, semi-annual, or quarterly");
+  if (![0, 1, 2, 4, 12].includes(input.couponFrequencyPerYear)) {
+    throw new RangeError("Coupon frequency must be zero, annual, semi-annual, quarterly, or monthly");
   }
   const frequency = input.couponFrequencyPerYear === 0 ? 1 : input.couponFrequencyPerYear;
   const monthsPerPeriod = 12 / frequency;
