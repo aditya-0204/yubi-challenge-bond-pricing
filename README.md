@@ -24,6 +24,7 @@ Bond schedules are generated backward from maturity and reject stub periods. Req
 - GNU Make for the Makefile targets
 
 Dependencies and container image tags are pinned. Use `npm ci` to install the locked npm dependencies.
+The Docker build uses a separate pinned manifest containing only runtime and build dependencies; test-only tools remain in the root npm lockfile.
 
 ## Local commands
 

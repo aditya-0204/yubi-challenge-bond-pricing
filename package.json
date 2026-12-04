@@ -5,7 +5,7 @@
   "type": "module",
   "scripts": {
     "dev": "vite",
-    "build": "tsc --noEmit && vite build && tsc -p tsconfig.server.json",
+    "build": "tsc --noEmit -p tsconfig.build.json && vite build && tsc -p tsconfig.server.json",
     "build:server": "tsc -p tsconfig.server.json",
     "benchmark:bulk": "npm run build:server && tsx scripts/benchmark-bulk-pricing.ts",
     "preview": "vite preview",
