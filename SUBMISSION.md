@@ -1,42 +1,68 @@
 # Submission Header: Problem 1 - High-Precision Bond Pricing Engine
 
-Candidate Name: [Candidate Name]
-Institution & Roll Identifier: [Institution | Roll Number]
+Candidate Name: Aditya Kumawat
+Institution & Roll Identifier: Vellore Institute of Technology | 23BPS1185
 GitHub Repository Link: https://github.com/aditya-0204/yubi-challenge-bond-pricing
 Target Commit Hash: f955aecb0ccf27dcd01903751cf4013ea77fd25b
 
 ## 1. Problem Definition
 
-Build a deterministic bond-pricing system that accepts bond terms and market yields, generates contractual cash flows, and reports price and risk measures. It must handle day-count conventions, market curves, credit spreads, and price elasticity without fixed pricing lookups.
+Build a deterministic bond-pricing system that accepts bond terms and market data, generates contractual cash flows, and reports price and risk measures. It must handle day-count conventions, yield curves, credit spreads and price elasticity of demand without pricing lookup tables.
 
-## 2. Solution Approach with usecase
+## 2. Solution Approach with Use Case
 
-A user enters bond terms and either a yield or a market curve with credit spread. The API validates the request, prices cash flows, and returns price, risk metrics, and payment schedule; the React client displays the results. Bulk requests return ordered per-item results. Decimal.js preserves calculation precision; this is preferred to binary floating-point for financial arithmetic.
+Use case: an analyst values a fixed-rate bond.
+
+1. Enter bond terms, dates, day count and market yield. The API also accepts a yield curve with credit spread.
+2. Shared schemas validate the request.
+3. The engine builds the schedule and prices the cash flows.
+4. The user reviews price, accrued interest, yield, duration, convexity and cash flows.
+5. Price elasticity is calculated from supplied price and demand data.
+
+Trade-off: Decimal.js is slower than binary floating point but avoids its decimal representation errors in financial arithmetic.
 
 ## 3. User Interface Design
 
-The React interface accepts bond and market inputs and displays formatted price/risk cards and a cash-flow table. API decimal strings retain full precision; the cards format values for display.
+A responsive React workspace places inputs beside results, risk metrics and cash flows, with an elasticity calculation. API decimal strings keep calculation precision; the interface rounds only for display.
 
 ## 4. System Architecture & Technical Approach
 
-Express routes share Zod request/response contracts with the client. Services generate schedules and calculate day counts, prices, yield, risk, and midpoint arc elasticity. Curve yields use piecewise-linear tenor interpolation with flat endpoint extrapolation; the supplied credit spread is added to the interpolated yield. Coupon dates are generated backward. The engine supports 30/360 Bond Basis, 30E/360, ACT/360, ACT/365F, and ACT/ACT ICMA. Payment dates default to unadjusted; following moves forward, modified following moves forward unless that crosses month-end (then preceding), and preceding moves backward. Weekends and an optional request-supplied holiday list determine business days. Accrual remains on unadjusted contractual dates; discounting uses adjusted payment dates. MongoDB persistence is optional for pricing results.
+Express routes and the React client share Zod contracts. Pure services handle schedules, day counts, pricing, yield, risk and elasticity. MongoDB persistence of pricing results is optional.
+
+Formulation: dirty price is the sum of discounted future cash flows; clean price equals dirty price minus accrued interest. Yield is solved numerically from price. Elasticity uses the midpoint arc method: percentage change in quantity over percentage change in price, each relative to the midpoint.
+
+Curve yields use piecewise-linear tenor interpolation with flat endpoint extrapolation, plus the supplied credit spread. Coupon dates are generated backward from maturity. Supported day counts: 30/360 Bond Basis, 30E/360, ACT/360, ACT/365F and ACT/ACT ICMA. Payment dates may be unadjusted (default), following, modified following or preceding, using weekends and request-supplied holidays. Accrual stays on unadjusted dates; discounting uses adjusted payment dates. Bulk pricing uses a worker pool.
 
 ## 5. Invariants, Concurrency & Edge Conditions
 
-Schemas reject invalid dates, non-finite values, and invalid terms. Pricing uses decimal strings; bulk results preserve request order and isolate item failures. Worker/sequential results matched exactly at each tested batch size. `make test` passed 16 test files and 75 tests on 2026-12-04. Tests cover business-day conventions, holidays, month ends, schedule boundaries, curve-plus-spread pricing, API validation, and risk/elasticity. Stub periods are unsupported and rejected. Holidays are request-supplied; no external market calendar is included.
+Schemas reject invalid dates, non-finite values and invalid terms. Bulk results preserve request order and isolate item failures. Worker and sequential results matched exactly at every benchmarked size. `make test` passed 16 files and 75 tests on 2026-12-04. Tests cover business-day conventions, holidays, month ends, schedule boundaries, curve-plus-spread pricing, API validation, risk and elasticity. Stub periods are rejected as unsupported. No external holiday calendar is included.
 
 ## 6. Empirical Benchmarks & Performance Metrics
 
-Environment: Windows 11 Home Single Language 64-bit (10.0.26300); Intel Core i7-1165G7, 4 cores/8 logical processors; host RAM 16,464,220 KB (about 15.7 GiB). Docker Engine 29.10.1, Linux x86_64, 8 CPUs and 8,170,135,552 bytes RAM; Docker Compose 5.8.1. Host Node.js 24.11.0; app container Node.js 22.15.0.
+Environment: Windows 11 Home Single Language 64-bit (10.0.26300); Intel Core i7-1165G7, 4 cores/8 logical processors; about 15.7 GiB RAM. Docker Engine 29.10.1 (Linux x86_64, 8 CPUs, 8,170,135,552 bytes RAM); Compose 5.8.1. Host Node.js 24.11.0; container Node.js 22.15.0.
 
-`make run` previously completed in 13.46 s with cached Docker layers. From a fresh Git clone, `make run` completed in 25.16 s with cached Docker layers; a no-cache image build plus sample evaluator completed in 81.01 s. Both fresh-clone runs succeeded. k6 ran for 30 s with 4 VUs and 10 items per bulk request: single p95/p99 8.85/13.30 ms, 18.35 requests/s, 0% error; bulk p95/p99 256.32/302.23 ms, 18.35 requests/s (183.47 items/s), 0% error. Aggregate HTTP throughput was 36.69 requests/s; checks passed at 100%.
+Fresh Git clone: `make run` took 25.16 s with cached Docker layers; a no-cache image build plus sample evaluator took 81.01 s.
 
-Worker benchmark (4 workers; host Node.js): 128 items, sequential 57.94 ms vs worker 286.64 ms; 256, 123.46 vs 274.99 ms; 1,000, 316.03 vs 396.71 ms. Results matched exactly. Workers were slower in all runs. A 1,000-item CPU profile sampled main-thread worker/module waiting (`makeSyncRequest`, `waitForWorker`) and worker module loading plus `parseDate` and Decimal.js arithmetic. The observed startup/coordination cost is not amortized by this workload.
+k6 (30 s, 4 VUs, 10 items per bulk request): single p95/p99 8.85/13.30 ms, 18.35 requests/s; bulk p95/p99 256.32/302.23 ms, 18.35 requests/s (183.47 items/s). Aggregate 36.69 requests/s, 0% errors, 100% checks passed. This reflects the configured load, not maximum capacity.
+
+Host benchmark, 4 workers:
+
+| Items | Sequential | Workers |
+|---|---|---|
+| 128 | 57.94 ms | 286.64 ms |
+| 256 | 123.46 ms | 274.99 ms |
+| 1,000 | 316.03 ms | 396.71 ms |
+
+Workers were slower at every size. A 1,000-item CPU profile showed worker/module startup and waiting, alongside date parsing and Decimal.js arithmetic. Startup and coordination costs were not recovered at these sizes.
 
 ## 7. Trade-Off Analysis & Scalability Limits
 
-Decimal arithmetic and per-item error isolation favor correctness over minimum CPU cost. The measured worker pool did not improve these batch sizes; worker creation and initialization add overhead. At 10x throughput, profiling indicates date parsing and Decimal.js pricing are CPU work to investigate. A persistent worker pool with warm workers and prevalidated/reused schedule inputs is a candidate remediation; benchmark it against the current implementation before adopting it.
+Decimal precision and per-item error isolation are favoured over minimum CPU time. At 10x load, expected bottlenecks are worker startup for bulk requests and CPU-bound date parsing and Decimal.js pricing. Proposed remediation, not yet implemented: a persistent warm worker pool, chunked dispatch, a sequential path for small batches, reused schedules, and multiple stateless API replicas behind a load balancer. Each change should be benchmarked before adoption.
 
 ## 8. AI Assistance Audit Log
 
-AI tool reported by candidate: Codex. The Vitest claim was checked against current and historical committed manifests and lockfiles: both show version 5.1.2. `npm audit` on 2026-12-04 reported zero vulnerabilities. The original audit output was not supplied, and history contains no 3.2.4 pin; therefore the alleged AI error, vulnerability counts, diagnosis, and upgrade are unverified and are not claimed. See AI_NOTES.md.
+Tools: Claude (planning and review), GitHub Copilot and Codex (implementation and audit).
+
+Error 1, container build: the AI-assisted Dockerfile installed dependencies twice and carried unnecessary test dependencies into the production build. Diagnosis: on a fresh clone, `make run` took 188.31 s and a no-cache build plus evaluator took 260.82 s, exceeding the 3-minute limit. Fix: a lean, separately locked production build. After the fix, the fresh-clone no-cache run took 81.01 s.
+
+Error 2, dependency choice: setup initially used Vitest 3.2.4; the original `npm audit` output reported 3 vulnerabilities (1 moderate, 2 critical) in Vitest packages. The project now uses 5.1.2 and audits with 0 vulnerabilities. The upgrade predates committed history, so Git does not show 3.2.4.

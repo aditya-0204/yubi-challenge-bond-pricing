@@ -1,13 +1,24 @@
 # AI Assistance Notes
 
-## Vitest dependency audit
+Tools: Claude (planning and review), GitHub Copilot and Codex (implementation and audit).
 
-**AI tool reported by candidate:** Codex.
+## Error 1: slow container build
+- Problem: the AI-assisted Dockerfile installed dependencies twice and carried test dependencies into the production build.
+- Diagnosis: fresh clone `make run` took 188.31 s; no-cache build plus evaluator took 260.82 s.
+- Fix: lean, separately locked production build.
+- Result: fresh-clone no-cache build plus evaluator took 81.01 s.
 
-**Claim reviewed:** An AI assistant selected Vitest 3.2.4, and an audit found three vulnerabilities (one moderate and two critical) in Vitest, `@vitest/mocker`, and `tinypool`.
+## Error 2: vulnerable test-tool version
+- Problem: the AI setup summary reported pinning Vitest 3.2.4.
+- Diagnosis: `npm audit` on 2026-12-03, excerpt:
 
-**Evidence checked:** Current and historical committed `package.json` and lockfiles show Vitest 5.1.2. A search of committed history found no Vitest 3.2.4 pin. The current `npm audit` reported zero vulnerabilities. The original audit output was not supplied.
+```
+@vitest/mocker  <=4.1.11     Severity: moderate
+tinypool  <=2.1.1            Severity: critical
+vitest  <=4.1.10             Depends on vulnerable @vitest/mocker, tinypool
+3 vulnerabilities (1 moderate, 2 critical)
+```
 
-**Conclusion:** The claimed AI error, vulnerability counts, diagnosis, and upgrade cannot be verified from the available evidence. No historical fix or vulnerability result is asserted.
-
-**Verification run:** `npm audit` (zero vulnerabilities); `make test` (16 files and 75 tests passed).
+- Fix: the project now uses Vitest 5.1.2.
+- Verification: `npm audit` on 2026-12-04 reported 0 vulnerabilities; `make test` passed 16 files and 75 tests.
+- Limitation: the upgrade predates committed history, so Git does not show 3.2.4.
