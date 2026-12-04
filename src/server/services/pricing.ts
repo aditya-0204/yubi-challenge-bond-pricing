@@ -24,6 +24,8 @@ export interface ScheduledCashFlow {
   readonly paymentDate: DayCountDate;
   /** Start of the coupon period that accrues to this payment. */
   readonly accrualStartDate: DayCountDate;
+  /** Contractual coupon date; discounting uses paymentDate instead. */
+  readonly unadjustedPaymentDate?: DayCountDate;
   /** Total coupon plus principal paid on paymentDate. */
   readonly amount: Decimal.Value;
   /** Coupon portion of amount, used to calculate accrued interest. */
@@ -60,6 +62,7 @@ function yearFraction(
   frequency: number,
   couponPeriodStartDate: DayCountDate,
   couponPeriodEndDate: DayCountDate,
+  allowOutsideCouponPeriod = false,
 ): Decimal {
   let fraction: number;
   switch (convention) {
@@ -84,11 +87,67 @@ function yearFraction(
         couponPeriodStartDate,
         couponPeriodEndDate,
         frequency,
+        allowOutsideCouponPeriod,
       );
       break;
   }
 
   return new PricingDecimal(String(fraction));
+}
+
+function signedYearFraction(
+  startDate: DayCountDate,
+  endDate: DayCountDate,
+  convention: PricingDayCountConvention,
+  frequency: number,
+  couponPeriodStartDate: DayCountDate,
+  couponPeriodEndDate: DayCountDate,
+): Decimal {
+  if (startDate === endDate) return new PricingDecimal(0);
+  const isPositive = startDate < endDate;
+  const fraction = yearFraction(
+    isPositive ? startDate : endDate,
+    isPositive ? endDate : startDate,
+    convention,
+    frequency,
+    couponPeriodStartDate,
+    couponPeriodEndDate,
+    true,
+  );
+  return isPositive ? fraction : fraction.negated();
+}
+
+/** Returns the discount time in coupon periods, including any payment-date adjustment. */
+export function discountTimeInCouponPeriods(
+  input: PriceBondInput,
+  firstFlow: ScheduledCashFlow,
+  flow: ScheduledCashFlow,
+  index: number,
+): Decimal {
+  const firstContractualDate = firstFlow.unadjustedPaymentDate ?? firstFlow.paymentDate;
+  const firstPeriodFraction = signedYearFraction(
+    input.settlementDate,
+    firstContractualDate,
+    input.dayCountConvention,
+    input.paymentFrequencyPerYear,
+    firstFlow.accrualStartDate,
+    firstContractualDate,
+  );
+  const periodIndex = firstPeriodFraction
+    .mul(input.paymentFrequencyPerYear)
+    .plus(index);
+
+  const contractualDate = flow.unadjustedPaymentDate ?? flow.paymentDate;
+  const adjustmentFraction = signedYearFraction(
+    contractualDate,
+    flow.paymentDate,
+    input.dayCountConvention,
+    input.paymentFrequencyPerYear,
+    flow.accrualStartDate,
+    contractualDate,
+  ).mul(input.paymentFrequencyPerYear);
+
+  return periodIndex.plus(adjustmentFraction);
 }
 
 /**
@@ -127,11 +186,11 @@ export function priceBond(input: PriceBondInput): BondPrice {
     if (
       yearFraction(
         flow.accrualStartDate,
-        flow.paymentDate,
+        flow.unadjustedPaymentDate ?? flow.paymentDate,
         input.dayCountConvention,
         input.paymentFrequencyPerYear,
         flow.accrualStartDate,
-        flow.paymentDate,
+        flow.unadjustedPaymentDate ?? flow.paymentDate,
       ).lte(0)
     ) {
       throw new RangeError("Each coupon period must have a positive day-count fraction");
@@ -150,39 +209,32 @@ export function priceBond(input: PriceBondInput): BondPrice {
 
   const fullCouponPeriodFraction = yearFraction(
     firstFutureFlow.accrualStartDate,
-    firstFutureFlow.paymentDate,
+    firstFutureFlow.unadjustedPaymentDate ?? firstFutureFlow.paymentDate,
     input.dayCountConvention,
     input.paymentFrequencyPerYear,
     firstFutureFlow.accrualStartDate,
-    firstFutureFlow.paymentDate,
+    firstFutureFlow.unadjustedPaymentDate ?? firstFutureFlow.paymentDate,
   );
   if (fullCouponPeriodFraction.lte(0)) {
     throw new RangeError("Coupon period must have a positive day-count fraction");
   }
 
+  const unadjustedPaymentDate = firstFutureFlow.unadjustedPaymentDate ?? firstFutureFlow.paymentDate;
+  const accruedThroughDate = settlement < unadjustedPaymentDate ? settlement : unadjustedPaymentDate;
   const accruedPeriodFraction = yearFraction(
     firstFutureFlow.accrualStartDate,
-    settlement,
+    accruedThroughDate,
     input.dayCountConvention,
     input.paymentFrequencyPerYear,
     firstFutureFlow.accrualStartDate,
-    firstFutureFlow.paymentDate,
+    unadjustedPaymentDate,
   );
   const accruedInterest = decimal(firstFutureFlow.couponAmount, "Coupon amount")
     .mul(accruedPeriodFraction)
     .div(fullCouponPeriodFraction);
 
-  const fractionToFirstPayment = yearFraction(
-    settlement,
-    firstFutureFlow.paymentDate,
-    input.dayCountConvention,
-    input.paymentFrequencyPerYear,
-    firstFutureFlow.accrualStartDate,
-    firstFutureFlow.paymentDate,
-  ).mul(frequency);
-
   const dirtyPrice = futureFlows.reduce((total, flow, index) => {
-    const timeInCouponPeriods = fractionToFirstPayment.plus(index);
+    const timeInCouponPeriods = discountTimeInCouponPeriods(input, firstFutureFlow, flow, index);
     const discountFactor = discountBase.pow(timeInCouponPeriods);
     return total.plus(decimal(flow.amount, "Cash flow amount").div(discountFactor));
   }, new PricingDecimal(0));

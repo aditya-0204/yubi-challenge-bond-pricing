@@ -56,6 +56,13 @@ export const dayCountConventionSchema = z.enum([
   "30E/360",
 ]);
 
+export const businessDayConventionSchema = z.enum([
+  "unadjusted",
+  "following",
+  "modified following",
+  "preceding",
+]);
+
 export const bondTermsSchema = z
   .object({
     faceValue: positiveAmountSchema,
@@ -64,6 +71,8 @@ export const bondTermsSchema = z
     settlementDate: isoDateSchema,
     maturityDate: isoDateSchema,
     dayCountConvention: dayCountConventionSchema,
+    businessDayConvention: businessDayConventionSchema.optional(),
+    holidays: z.array(isoDateSchema).max(10_000).optional(),
     currency: currencyCodeSchema,
   })
   .refine((terms) => terms.maturityDate > terms.settlementDate, {
@@ -95,6 +104,12 @@ export const pricingApiResponseSchema = z.object({
   macaulayDuration: positiveDecimalStringSchema,
   modifiedDuration: positiveDecimalStringSchema,
   convexity: nonnegativeDecimalStringSchema,
+  cashFlows: z.array(z.object({
+    date: isoDateSchema,
+    coupon: nonnegativeDecimalStringSchema,
+    principal: nonnegativeDecimalStringSchema,
+    total: nonnegativeDecimalStringSchema,
+  })).min(1),
   saved: z.boolean(),
 });
 

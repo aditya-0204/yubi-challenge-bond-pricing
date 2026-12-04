@@ -34,6 +34,7 @@ const fakeWorkerResult: PricingApiResponse = {
   macaulayDuration: "1",
   modifiedDuration: "1",
   convexity: "0",
+  cashFlows: [{ date: "2028-01-01", coupon: "0", principal: "1", total: "1" }],
   saved: false,
 };
 

@@ -37,6 +37,10 @@ describe("HTTP API", () => {
     expect(response.body.yieldRate).toBe("0.06");
     expect(response.body.yieldSource).toBe("request");
     expect(response.body.saved).toBe(false);
+    expect(response.body.cashFlows).toEqual([
+      { date: "2027-01-01", coupon: "5", principal: "0", total: "5" },
+      { date: "2028-01-01", coupon: "5", principal: "100", total: "105" },
+    ]);
   });
 
   it("prices at a settlement date between coupon dates and includes accrued interest", async () => {
@@ -47,6 +51,28 @@ describe("HTTP API", () => {
 
     expect(Number(response.body.accruedInterest)).toBeGreaterThan(0);
     expect(Number(response.body.dirtyPrice)).toBeGreaterThan(Number(response.body.price));
+  });
+
+  it("discounts on adjusted dates without shifting unadjusted accrual periods", async () => {
+    const baseTerms = {
+      ...terms,
+      settlementDate: "2026-07-01",
+      maturityDate: "2028-01-02",
+    };
+    const [unadjusted, adjusted] = await Promise.all([
+      request(app).post("/api/price").send({ terms: baseTerms, yieldRate: 0.06 }).expect(200),
+      request(app).post("/api/price").send({
+        terms: { ...baseTerms, businessDayConvention: "following" },
+        yieldRate: 0.06,
+      }).expect(200),
+    ]);
+
+    expect(adjusted.body.cashFlows.map((flow: { date: string }) => flow.date)).toEqual([
+      "2027-01-04",
+      "2028-01-03",
+    ]);
+    expect(adjusted.body.accruedInterest).toBe(unadjusted.body.accruedInterest);
+    expect(adjusted.body.dirtyPrice).not.toBe(unadjusted.body.dirtyPrice);
   });
 
   it("prices from a linearly interpolated curve plus credit spread", async () => {

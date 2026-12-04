@@ -1,8 +1,10 @@
 node_modules/
 dist/
 coverage/
+.mongodb-binaries/
 .env
 .env.*
 !.env.example
 npm-debug.log*
 instructions.md
+SUBMISSION.md

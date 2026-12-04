@@ -26,6 +26,8 @@ function makeCashFlows(request: PriceRequest) {
     faceValue: String(terms.faceValue),
     couponRate: String(terms.couponRate),
     couponFrequencyPerYear,
+    businessDayConvention: terms.businessDayConvention ?? "unadjusted",
+    holidays: terms.holidays ?? [],
   };
   return generateCashFlowSchedule(scheduleInput);
 }
@@ -105,6 +107,16 @@ export function calculatePrice(request: PriceRequest): PricingApiResponse {
     macaulayDuration: riskMetrics.macaulayDuration.toString(),
     modifiedDuration: riskMetrics.modifiedDuration.toString(),
     convexity: riskMetrics.convexity.toString(),
+    cashFlows: schedule.cashFlows.map((flow) => {
+      const coupon = new Decimal(flow.couponAmount);
+      const total = new Decimal(flow.amount);
+      return {
+        date: flow.paymentDate,
+        coupon: coupon.toString(),
+        principal: total.minus(coupon).toString(),
+        total: total.toString(),
+      };
+    }),
     saved: false,
   };
 }

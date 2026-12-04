@@ -111,6 +111,7 @@ export function actActIcma(
   couponPeriodStartDate: DayCountDate,
   couponPeriodEndDate: DayCountDate,
   frequency: number,
+  allowOutsideCouponPeriod = false,
 ): number {
   if (!Number.isInteger(frequency) || frequency <= 0) {
     throw new RangeError("Coupon frequency must be a positive integer");
@@ -126,7 +127,7 @@ export function actActIcma(
   const accrualEnd = parseDate(accrualEndDate).dayNumber;
   const periodStart = parseDate(couponPeriodStartDate).dayNumber;
   const periodEnd = parseDate(couponPeriodEndDate).dayNumber;
-  if (accrualStart < periodStart || accrualEnd > periodEnd) {
+  if (!allowOutsideCouponPeriod && (accrualStart < periodStart || accrualEnd > periodEnd)) {
     throw new RangeError("Accrual dates must fall within the supplied coupon period");
   }
 

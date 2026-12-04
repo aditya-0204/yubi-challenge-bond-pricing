@@ -1,5 +1,6 @@
 import { Decimal } from "decimal.js";
 import type { DayCountDate } from "./dayCount.js";
+import { adjustBusinessDay, type BusinessDayConvention } from "./businessDay.js";
 import type { ScheduledCashFlow } from "./pricing.js";
 
 const CashFlowDecimal = Decimal.clone({ precision: 40, rounding: Decimal.ROUND_HALF_EVEN });
@@ -15,6 +16,8 @@ export interface CashFlowScheduleInput {
   readonly couponRate: Decimal.Value;
   /** 0 means zero coupon; otherwise annual, semi-annual, or quarterly. */
   readonly couponFrequencyPerYear: CouponFrequencyPerYear;
+  readonly businessDayConvention?: BusinessDayConvention;
+  readonly holidays?: readonly DayCountDate[];
 }
 
 export interface CashFlowSchedule {
@@ -114,10 +117,8 @@ export function previousCouponDate(
 /**
  * Generates coupon dates by stepping backward from maturity.
  *
- * Assumptions: issue date must align with the regular backward schedule; stub
- * periods are rejected. Regular coupons equal face value times annual coupon
- * rate divided by frequency. Contractual dates are unadjusted for
- * weekends/holidays (no business-day calendar or adjustment is applied).
+ * Issue dates must align with the regular backward schedule; stub periods are
+ * rejected. Accrual dates remain contractual while payment dates may adjust.
  */
 export function generateCashFlowSchedule(input: CashFlowScheduleInput): CashFlowSchedule {
   if (![0, 1, 2, 4, 12].includes(input.couponFrequencyPerYear)) {
@@ -167,9 +168,20 @@ export function generateCashFlowSchedule(input: CashFlowScheduleInput): CashFlow
   const cashFlows: ScheduledCashFlow[] = [];
   for (let index = 1; index < paymentDates.length; index += 1) {
     const accrualStartDate = paymentDates[index - 1];
-    const paymentDate = paymentDates[index];
-    if (accrualStartDate === undefined || paymentDate === undefined) {
+    const unadjustedPaymentDate = paymentDates[index];
+    if (accrualStartDate === undefined || unadjustedPaymentDate === undefined) {
       throw new Error("Internal schedule error: missing coupon period date");
+    }
+    const accrualStart = formatDate(accrualStartDate);
+    const unadjustedPayment = formatDate(unadjustedPaymentDate);
+    const paymentDate = adjustBusinessDay(
+      unadjustedPayment,
+      input.businessDayConvention ?? "unadjusted",
+      input.holidays ?? [],
+    );
+    const previousFlow = cashFlows[cashFlows.length - 1];
+    if (previousFlow !== undefined && paymentDate <= previousFlow.paymentDate) {
+      throw new RangeError("Business-day adjustment caused payment dates to overlap or reverse");
     }
 
     const couponAmount = input.couponFrequencyPerYear === 0
@@ -178,8 +190,9 @@ export function generateCashFlowSchedule(input: CashFlowScheduleInput): CashFlow
     const principalAmount = index === paymentDates.length - 1 ? faceValue : new CashFlowDecimal(0);
 
     cashFlows.push({
-      accrualStartDate: formatDate(accrualStartDate),
-      paymentDate: formatDate(paymentDate),
+      accrualStartDate: accrualStart,
+      unadjustedPaymentDate: unadjustedPayment,
+      paymentDate,
       couponAmount,
       amount: couponAmount.plus(principalAmount),
     });

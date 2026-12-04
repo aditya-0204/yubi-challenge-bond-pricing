@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { adjustBusinessDay } from "../src/server/services/businessDay.js";
 import { generateCashFlowSchedule } from "../src/server/services/cashFlow.js";
 
 describe("cash-flow schedules", () => {
@@ -46,6 +47,40 @@ describe("cash-flow schedules", () => {
       "2024-08-31",
     ]);
     expect(schedule.cashFlows.map((flow) => flow.amount.toString())).toEqual(["1", "1", "1", "101"]);
+  });
+
+  it("uses modified following at month-end while keeping contractual accrual dates", () => {
+    const schedule = generateCashFlowSchedule({
+      issueDate: "2023-08-31",
+      maturityDate: "2024-08-31",
+      faceValue: "100",
+      couponRate: "0.04",
+      couponFrequencyPerYear: 1,
+      businessDayConvention: "modified following",
+    });
+
+    expect(schedule.cashFlows.map((flow) => flow.paymentDate)).toEqual(["2024-08-30"]);
+    expect(schedule.cashFlows[0]?.unadjustedPaymentDate).toBe("2024-08-31");
+    expect(schedule.cashFlows[0]?.accrualStartDate).toBe("2023-08-31");
+  });
+
+  it("moves a holiday payment forward over the weekend", () => {
+    const schedule = generateCashFlowSchedule({
+      issueDate: "2023-05-31",
+      maturityDate: "2024-05-31",
+      faceValue: "100",
+      couponRate: "0.04",
+      couponFrequencyPerYear: 1,
+      businessDayConvention: "following",
+      holidays: ["2024-05-31"],
+    });
+
+    expect(schedule.cashFlows.map((flow) => flow.paymentDate)).toEqual(["2024-06-03"]);
+    expect(schedule.cashFlows[0]?.unadjustedPaymentDate).toBe("2024-05-31");
+  });
+
+  it("moves preceding payments to the prior business day", () => {
+    expect(adjustBusinessDay("2024-08-31", "preceding")).toBe("2024-08-30");
   });
 
   it("generates zero-coupon schedules with annual zero-coupon periods", () => {

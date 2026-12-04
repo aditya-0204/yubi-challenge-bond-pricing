@@ -1,3 +1,5 @@
+import { formatDecimal } from "./formatDecimal.js";
+
 export interface RiskCardProps {
   macaulayDuration: string | null;
   modifiedDuration: string | null;
@@ -5,7 +7,6 @@ export interface RiskCardProps {
 }
 
 export function RiskCard({ macaulayDuration, modifiedDuration, convexity }: RiskCardProps) {
-  const hasRiskData = macaulayDuration !== null || modifiedDuration !== null || convexity !== null;
   const metrics = [
     { label: "Macaulay duration", value: macaulayDuration, unit: "years" },
     { label: "Modified duration", value: modifiedDuration, unit: "years" },
@@ -13,21 +14,31 @@ export function RiskCard({ macaulayDuration, modifiedDuration, convexity }: Risk
   ];
 
   return (
-    <article aria-labelledby="risk-card-title" className="rounded-2xl border border-slate-200 bg-white p-5 shadow-panel sm:p-6">
-      <p className="text-sm font-medium text-slate-500">Interest-rate sensitivity</p>
-      <h2 className="mt-1 text-lg font-semibold text-ink" id="risk-card-title">Risk metrics</h2>
-      {hasRiskData ? (
-        <dl className="mt-4 space-y-4">
-          {metrics.map(({ label, value, unit }) => (
-            <div className="flex items-baseline justify-between gap-4 border-b border-slate-100 pb-3 last:border-0 last:pb-0" key={label}>
-              <dt className="text-sm text-slate-600">{label}</dt>
-              <dd className="text-sm font-semibold tabular-nums text-ink">{value === null ? "—" : `${value}${unit ? ` ${unit}` : ""}`}</dd>
-            </div>
-          ))}
-        </dl>
-      ) : (
-        <p className="mt-4 rounded-lg bg-slate-50 px-4 py-5 text-sm text-slate-600" role="status">Risk metrics will appear here when available.</p>
-      )}
-    </article>
+    <section aria-labelledby="risk-card-title" className="border border-[#DCDCD7] bg-white p-4 sm:p-5">
+      <div className="flex items-center justify-between gap-3 border-b border-[#DCDCD7] pb-3">
+        <h3 className="text-sm font-semibold text-[#111827]" id="risk-card-title">Risk metrics</h3>
+        <span className="border border-[#DCDCD7] px-2 py-1 text-[10px] font-semibold uppercase tracking-[0.08em] text-[#4B5563]">Measures</span>
+      </div>
+      <div className="mt-3 overflow-x-auto">
+        <table className="w-full border-collapse text-sm">
+          <thead>
+            <tr className="border-b border-[#DCDCD7] text-xs text-[#4B5563]">
+              <th className="py-2 text-left font-medium" scope="col">Metric</th>
+              <th className="py-2 text-right font-medium" scope="col">Value</th>
+            </tr>
+          </thead>
+          <tbody>
+            {metrics.map(({ label, value, unit }) => (
+              <tr className="border-b border-[#E5E5E0] last:border-0" key={label}>
+                <th className="py-3 text-left font-normal text-[#111827]" scope="row">{label}</th>
+                <td className="break-all py-3 text-right font-mono font-medium tabular-nums text-[#111827]" title={value ?? undefined}>
+                  {value === null ? "-" : `${formatDecimal(value, 4)}${unit ? ` ${unit}` : ""}`}
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+    </section>
   );
 }

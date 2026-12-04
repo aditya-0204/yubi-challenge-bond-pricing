@@ -27,6 +27,36 @@ describe("BondForm", () => {
     });
   });
 
+  it("submits the shared market-data request when yield-curve pricing is selected", () => {
+    const onSubmit = vi.fn();
+    render(<BondForm onSubmit={onSubmit} />);
+
+    fireEvent.click(screen.getByLabelText("Yield curve + spread"));
+    fireEvent.change(screen.getByLabelText("Credit spread"), { target: { value: "0.01" } });
+    fireEvent.click(screen.getByRole("button", { name: "Calculate price" }));
+
+    expect(onSubmit).toHaveBeenCalledWith({
+      terms: {
+        faceValue: 1000,
+        couponRate: 0.05,
+        paymentFrequencyPerYear: 2,
+        settlementDate: "2026-01-01",
+        maturityDate: "2031-01-01",
+        dayCountConvention: "ACT/ACT ICMA",
+        currency: "INR",
+      },
+      marketData: {
+        asOfDate: "2026-01-01",
+        currency: "INR",
+        yieldCurve: [
+          { tenorYears: 1, yieldRate: 0.05 },
+          { tenorYears: 5, yieldRate: 0.06 },
+        ],
+        creditSpread: 0.01,
+      },
+    });
+  });
+
   it("shows schema validation errors and does not submit invalid terms", () => {
     const onSubmit = vi.fn();
     render(<BondForm onSubmit={onSubmit} />);

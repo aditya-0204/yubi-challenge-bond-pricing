@@ -17,6 +17,10 @@ const successfulResult = {
   macaulayDuration: "1.915",
   modifiedDuration: "1.8066",
   convexity: "5.269",
+  cashFlows: [
+    { date: "2027-01-01", coupon: "5", principal: "0", total: "5" },
+    { date: "2028-01-01", coupon: "5", principal: "100", total: "105" },
+  ],
   saved: false,
 };
 
@@ -29,7 +33,7 @@ describe("pricing client flow", () => {
 
     fireEvent.click(screen.getByRole("button", { name: "Calculate price" }));
 
-    expect(screen.getByText("Calculating bond price…")).toBeTruthy();
+    expect(screen.getByText("Calculating price and risk metrics…")).toBeTruthy();
     expect(mockFetch).toHaveBeenCalledWith("/api/price", expect.objectContaining({ method: "POST" }));
     const [, options] = mockFetch.mock.calls[0] ?? [];
     expect(JSON.parse(String(options?.body))).toEqual({
@@ -47,9 +51,13 @@ describe("pricing client flow", () => {
 
     completeRequest?.({ ok: true, status: 200, json: async () => successfulResult } as Response);
 
-    expect(await screen.findAllByText("INR 98.1666")).toHaveLength(2);
+    expect(await screen.findByTitle("INR 98.1666")).toBeTruthy();
+    expect(screen.getByText("INR 98.17")).toBeTruthy();
     expect(screen.getByText("1.915 years")).toBeTruthy();
-    expect(screen.queryByText("Calculating bond price…")).toBeNull();
+    expect(screen.getAllByRole("table")).toHaveLength(2);
+    expect(screen.getByText("2028-01-01")).toBeTruthy();
+    expect(screen.getByText("105.00")).toBeTruthy();
+    expect(screen.queryByText("Calculating price and risk metrics…")).toBeNull();
   });
 
   it("shows an API error and keeps pricing results empty", async () => {
@@ -63,6 +71,7 @@ describe("pricing client flow", () => {
     fireEvent.click(screen.getByRole("button", { name: "Calculate price" }));
 
     expect(await screen.findByRole("alert")).toHaveProperty("textContent", "Yield is outside the supported range");
-    expect(screen.getByText("Price details will appear here when available.")).toBeTruthy();
+    expect(screen.getByText("Pricing results")).toBeTruthy();
+    expect(screen.queryByText("No pricing run yet")).toBeNull();
   });
 });

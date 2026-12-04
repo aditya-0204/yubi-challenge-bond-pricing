@@ -46,6 +46,23 @@ describe("shared API schemas", () => {
     expect(isoDateSchema.safeParse("2024-02-29").success).toBe(true);
   });
 
+  it("validates optional business-day conventions and holiday dates", () => {
+    const terms = (validSamples.priceRequest as { terms: Record<string, unknown> }).terms;
+    expect(bondTermsSchema.safeParse({
+      ...terms,
+      businessDayConvention: "modified following",
+      holidays: ["2027-01-01"],
+    }).success).toBe(true);
+    expect(bondTermsSchema.safeParse({
+      ...terms,
+      businessDayConvention: "modified-following",
+    }).success).toBe(false);
+    expect(bondTermsSchema.safeParse({
+      ...terms,
+      holidays: ["2027-02-30"],
+    }).success).toBe(false);
+  });
+
   it("rejects NaN, Infinity, and oversized bulk requests", () => {
     const terms = (validSamples.priceRequest as { terms: unknown }).terms;
     expect(priceRequestSchema.safeParse({ terms, yieldRate: Number.NaN }).success).toBe(false);

@@ -1,6 +1,7 @@
 import mongoose, { Schema, type Model } from "mongoose";
 import {
   bondTermsSchema,
+  businessDayConventionSchema,
   currencyCodeSchema,
   dayCountConventionSchema,
   isoDateSchema,
@@ -50,6 +51,19 @@ const bondSchema = new Schema<BondRecord>(
       },
     },
     dayCountConvention: { type: String, required: true, enum: dayCountConventionSchema.options },
+    businessDayConvention: {
+      type: String,
+      enum: businessDayConventionSchema.options,
+      default: "unadjusted",
+    },
+    holidays: {
+      type: [String],
+      default: [],
+      validate: {
+        validator: (values: string[]) => values.every((value) => isoDateSchema.safeParse(value).success),
+        message: "Holidays must be real YYYY-MM-DD calendar dates",
+      },
+    },
     currency: {
       type: String,
       required: true,

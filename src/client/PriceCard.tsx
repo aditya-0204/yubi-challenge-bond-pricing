@@ -1,3 +1,5 @@
+import { formatDecimal } from "./formatDecimal.js";
+
 export interface PriceCardProps {
   currency: string;
   cleanPrice: string | null;
@@ -10,20 +12,40 @@ export function PriceCard({ currency, cleanPrice, dirtyPrice, accruedInterest, y
   const hasPrice = cleanPrice !== null;
 
   return (
-    <article aria-labelledby="price-card-title" className="rounded-2xl border border-slate-200 bg-white p-5 shadow-panel sm:p-6">
-      <p className="text-sm font-medium text-slate-500">Pricing result</p>
-      <h2 className="mt-1 text-lg font-semibold text-ink" id="price-card-title">Bond price</h2>
+    <article aria-labelledby="price-card-title" className="border border-[#DCDCD7] bg-white p-4 sm:p-5">
+      <div className="flex items-center justify-between gap-3">
+        <h3 className="text-sm font-semibold text-[#4B5563]" id="price-card-title">Clean price</h3>
+        <span className="border border-[#DCDCD7] px-2 py-1 text-[10px] font-semibold uppercase tracking-[0.08em] text-[#4B5563]">Present value</span>
+      </div>
       {hasPrice ? (
         <>
-          <p className="mt-4 text-3xl font-semibold tracking-tight text-ink">{currency} {cleanPrice}</p>
-          <dl className="mt-5 grid grid-cols-2 gap-4 border-t border-slate-100 pt-4 text-sm">
-            <div><dt className="text-slate-500">Dirty price</dt><dd className="mt-1 font-medium text-ink">{dirtyPrice === null ? "—" : `${currency} ${dirtyPrice}`}</dd></div>
-            <div><dt className="text-slate-500">Accrued interest</dt><dd className="mt-1 font-medium text-ink">{accruedInterest === null ? "—" : `${currency} ${accruedInterest}`}</dd></div>
-            <div className="col-span-2"><dt className="text-slate-500">Yield to maturity</dt><dd className="mt-1 font-medium text-ink">{yieldRate === null ? "—" : `${(Number(yieldRate) * 100).toFixed(2)}%`}</dd></div>
+          <p className="mt-4 flex min-w-0 flex-wrap items-baseline gap-2 text-3xl font-semibold tracking-tight text-[#111827] sm:text-4xl" title={`${currency} ${cleanPrice}`}>
+            <span className="text-base font-medium text-[#4B5563]">{currency}</span>
+            <span className="break-all font-mono tabular-nums">{formatDecimal(cleanPrice, 2, true)}</span>
+          </p>
+          <dl className="mt-5 grid grid-cols-1 gap-3 border-t border-[#DCDCD7] pt-4 text-sm sm:grid-cols-3 sm:gap-2">
+            <div className="min-w-0 border-b border-[#E5E5E0] pb-2 sm:border-0 sm:pb-0">
+              <dt className="text-xs text-[#4B5563]">Dirty price</dt>
+              <dd className="mt-1 break-all text-right font-mono font-medium tabular-nums text-[#111827]" title={dirtyPrice ?? undefined}>
+                {dirtyPrice === null ? "-" : `${currency} ${formatDecimal(dirtyPrice, 2, true)}`}
+              </dd>
+            </div>
+            <div className="min-w-0 border-b border-[#E5E5E0] pb-2 sm:border-0 sm:pb-0">
+              <dt className="text-xs text-[#4B5563]">Accrued interest</dt>
+              <dd className="mt-1 break-all text-right font-mono font-medium tabular-nums text-[#111827]" title={accruedInterest ?? undefined}>
+                {accruedInterest === null ? "-" : `${currency} ${formatDecimal(accruedInterest, 2, true)}`}
+              </dd>
+            </div>
+            <div className="min-w-0">
+              <dt className="text-xs text-[#4B5563]">Yield</dt>
+              <dd className="mt-1 break-all text-right font-mono font-medium tabular-nums text-[#111827]">
+                {yieldRate === null ? "-" : `${(Number(yieldRate) * 100).toFixed(2)}%`}
+              </dd>
+            </div>
           </dl>
         </>
       ) : (
-        <p className="mt-4 rounded-lg bg-slate-50 px-4 py-5 text-sm text-slate-600" role="status">Price details will appear here when available.</p>
+        <p className="mt-4 text-sm text-[#4B5563]" role="status">Price details will appear here when available.</p>
       )}
     </article>
   );

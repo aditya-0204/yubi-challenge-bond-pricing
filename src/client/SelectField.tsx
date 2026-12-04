@@ -18,13 +18,13 @@ export function SelectField({ id, label, value, onChange, options, error, classN
   const errorId = error ? `${id}-error` : undefined;
 
   return (
-    <div className="space-y-1.5">
-      <label className="block text-sm font-medium text-slate-700" htmlFor={id}>{label}</label>
+    <div className="space-y-2">
+      <label className="block text-sm font-medium text-[#111827]" htmlFor={id}>{label}</label>
       <select
         {...selectProps}
         aria-describedby={errorId}
         aria-invalid={Boolean(error)}
-        className={`block w-full rounded-lg border bg-white px-3 py-2.5 text-sm text-ink shadow-sm outline-none transition focus:border-accent focus:ring-2 focus:ring-accent/20 ${error ? "border-red-500" : "border-slate-300"} ${className ?? ""}`}
+        className={`block w-full min-w-0 border bg-white px-3 py-2 text-sm text-[#111827] outline-none focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-[#0F172A] ${error ? "border-red-700" : "border-[#DCDCD7]"} ${className ?? ""}`}
         id={id}
         onChange={(event) => onChange(event.currentTarget.value)}
         value={value}

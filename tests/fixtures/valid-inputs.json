@@ -22,6 +22,12 @@
       "macaulayDuration": "4.3",
       "modifiedDuration": "3.999",
       "convexity": "20.1",
+      "cashFlows": [{
+        "date": "2031-01-15",
+        "coupon": "40",
+        "principal": "1000",
+        "total": "1040"
+      }],
       "saved": false
     }]
   },

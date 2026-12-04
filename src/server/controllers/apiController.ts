@@ -63,6 +63,8 @@ function makeCashFlows(terms: PriceRequest["terms"] | YieldRequest["terms"]) {
     faceValue: String(terms.faceValue),
     couponRate: String(terms.couponRate),
     couponFrequencyPerYear,
+    businessDayConvention: terms.businessDayConvention ?? "unadjusted",
+    holidays: terms.holidays ?? [],
   };
   return generateCashFlowSchedule(scheduleInput);
 }
